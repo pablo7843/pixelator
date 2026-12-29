@@ -124,7 +124,8 @@ async function startCamera() {
   // Someone who picked another photo while the browser asked no longer wants the camera.
   if (own !== asking) return drop();
   const video = make('video', { srcObject: stream, muted: true, playsInline: true });
-  try { await video.play(); } catch { drop(); say(t.noCamera); return; }
+  // Browsers may report a 2×2 video until the first picture arrives.
+  try { await video.play(); for (let i = 0; video.videoWidth < 3; i++) { if (i > 99) throw 0; await pause(50); } } catch { drop(); if (own === asking) say(t.noCamera); return; }
   if (own !== asking) return drop();
   token++; source = make('canvas', { width: video.videoWidth, height: video.videoHeight }); shot = { id: 'camera' }; frame.x = frame.y = .5; $('zoom').value = 100;
   live = { drop, video, fps: 30, last: 0, seen: -1, pal: null, at: 0, stale: true }; stream.getVideoTracks()[0].onended = () => { if (live?.video === video) { leaveCamera(); say(t.noCamera); } };
@@ -135,11 +136,13 @@ function film(now) {
   requestAnimationFrame(film);
   if (live.video.currentTime === live.seen) return;
   live.seen = live.video.currentTime; if (live.last) live.fps += (1000 / Math.max(1, now - live.last) - live.fps) * .1; live.last = now;
-  const { width: w, height: h } = source, c = source.getContext('2d', { willReadFrequently: true });
+  // Turning a phone swaps the sides of the video.
+  const { videoWidth: w, videoHeight: h } = live.video; if (source.width !== w || source.height !== h) { source.width = w; source.height = h; live.pal = null; live.stale = true; }
+  const c = source.getContext('2d', { willReadFrequently: true });
   c.setTransform(-1, 0, 0, 1, w, 0); c.drawImage(live.video, 0, 0, w, h); c.setTransform(1, 0, 0, 1, 0, 0);
   // A palette picked on every frame flickers, so it lasts three seconds.
   if (now - live.at > 3000) { live.pal = null; live.at = now; }
-  motor.load(c.getImageData(0, 0, w, h).data, w, h); develop(); live.pal ??= result.pal;
+  motor.load(c.getImageData(0, 0, w, h).data, w, h); develop(); if (result.pal.length) live.pal ??= result.pal;
 }
 function stopCamera() { endBooth(); if (!live) return; live.drop(); live = null; document.body.classList.remove('live'); label('upload'); }
 const leaveCamera = () => { stopCamera(); mine ? load(...mine) : sample('sunset'); };
@@ -158,7 +161,9 @@ async function startBooth() {
     for (const left of '321') { $('count').textContent = left; await pause(800); if (booth !== own) return; }
     $('count').textContent = ''; replay('flash');
     const c = crop(), first = own.frames[0] ?? { width: c.w, height: c.h }, cv = make('canvas', { width: first.width, height: first.height });
-    cv.getContext('2d').drawImage(source, c.x, c.y, c.w, c.h, 0, 0, cv.width, cv.height); own.frames.push(cv); paintBooth(n);
+    // If the phone was turned halfway, the rest are trimmed to the shape of the first.
+    const a = cv.width / cv.height, w = Math.min(c.w, c.h * a), h = w / a;
+    cv.getContext('2d').drawImage(source, c.x + (c.w - w) / 2, c.y + (c.h - h) / 2, w, h, 0, 0, cv.width, cv.height); own.frames.push(cv); paintBooth(n);
     await pause(700); if (booth !== own) return;
   }
   // A strip is too thin for a phone's screen, so there it starts two by two.

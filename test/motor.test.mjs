@@ -28,6 +28,12 @@ test('picks as many colours as asked, and survives changing photo and size', asy
     for (const s of [1, 24, 320]) { const r = m.develop({ ...opts, w: Math.min(w, s), h: Math.min(h, s), pal: 12, clean: 2, line: 2 }); assert.ok(r.used >= 1 && r.used <= 12); }
   }
 });
+test('an empty picture gives an empty palette, and using it does not break the engine', async () => {
+  const m = await loadMotor(bytes);
+  m.load(new Uint8Array(64 * 48 * 4), 64, 48); const { pal } = m.develop({ ...opts, pal: 16 }); assert.equal(pal.length, 0);
+  m.load(photo(64, 48), 64, 48); assert.equal(m.develop({ ...opts, pal }).used, 0);
+});
+
 test('moving the frame changes the picture, down to the last corner', async () => {
   const m = await loadMotor(bytes), w = 20, h = 10, d = new Uint8Array(w * h * 4).fill(255);
   d.set([0, 0, 0, 255], (w * h - 1) * 4); m.load(d, w, h);

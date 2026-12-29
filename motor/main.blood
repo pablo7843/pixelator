@@ -411,6 +411,8 @@ pub fn ink(mut img: [u8], mask: [u8], pal: [u8], mode: u32) {
 @export("px_tally")
 pub fn tally(img: [u8], pal: [u8], mut counts: [u32]) -> u32 {
     for c in 0..counts.len() { counts[c] = 0 }
+    // An empty picture has an empty palette.
+    if pal.len() < 3 { return 0 }
     let last: u64 = 0
     for i in 0..img.len() / 4 {
         if img[i * 4 + 3] == 0 { continue }

@@ -1,0 +1,62 @@
+import { HAMA } from './hama.js';
+
+const cm = p => p.cm.join(' × ') + ' cm';
+export const T = {
+  es: {
+    tagline: 'Revela tus fotos en píxeles. Nada sale de tu equipo.', other: 'English', yours: 'Tu foto', upload: 'Subir foto',
+    lineLabel: 'Fotos colgadas', labLabel: 'Cubeta de revelado', consoleLabel: 'Mandos', compare: 'Comparar con la foto original',
+    engine: 'Motor en Blood', rolls: 'Carrete', grain: 'Grano', weave: 'Tramado', lamp: 'Luz', detail: 'Detalle', colours: 'Colores', strength: 'Fuerza', light: 'Brillo', contrast: 'Contraste', colour: 'Color', size: 'Tamaño', save: 'Descargar PNG',
+    tabPhoto: 'Foto', tabPixels: 'Píxeles', tabFinish: 'Acabado', framing: 'Encuadre', zoom: 'Zoom', undo: 'Dejar como estaba', cleaning: 'Limpieza', clean: 'Sueltos', outline: 'Contorno', sens: 'Líneas', template: 'Plantilla', print: 'Imprimir plantilla', camera: 'Cámara', shutter: 'Disparar', booth: 'Fotomatón', cancel: 'Cancelar', papers: { 1: 'Tira de cuatro', 2: 'Dos por dos' },
+    smile: n => `Foto ${n} de 4. ` + ['¡Sonríe!', 'Ahora una seria.', 'Haz el tonto.', 'La última, como quieras.'][n - 1], strip: 'Recién revelada, con su fecha. En la pestaña Foto cambias entre tira y dos por dos.',
+    ratios: { free: 'Original', square: 'Cuadrada', phone: 'Móvil', screen: 'Pantalla', wide: '4:3', tall: '3:4' }, lines: ['Sin línea', 'Suave', 'Tinta'], crafts: { hama: 'Cuentas Hama', stitch: 'Punto de cruz' }, cleans: ['No', 'Pocos', 'Bastantes', 'Todos'],
+    frameLabel: 'Encuadre: arrastra la foto o usa las flechas; con + y − cambias el zoom', move: mouse => 'Arrastra la foto para encuadrarla' + (mouse ? ' y usa la rueda para acercarla.' : ' y pellizca para acercarla.'),
+    flat: 'Para que parezca dibujado a mano, pon el tramado en Liso, en la pestaña Píxeles.',
+    live: 'Te veo en directo. Pulsa Disparar para quedarte la foto; el vídeo no sale de aquí.', noPermit: 'Necesito permiso para usar la cámara. Dámelo en la barra de direcciones y vuelve a pulsar.', noCamera: 'No encuentro ninguna cámara que pueda usar.', asking: 'Pidiendo permiso para la cámara…',
+    plan: { hama: p => `${p.x} × ${p.y} placas de 29 × 29. Mide ${cm(p)} y lleva ${p.total.toLocaleString('es')} cuentas.`, stitch: p => `${p.pages} ${p.pages === 1 ? 'hoja' : 'hojas'}. En Aida de 14 mide ${cm(p)} y lleva ${p.total.toLocaleString('es')} puntos.` },
+    tooBig: n => `Saldrían ${n} hojas. Baja el detalle en Píxeles.`, useHama: 'Elige el carrete Hama para tener los códigos de cada bolsa.', scale: 'Imprime al 100 %, sin ajustar a la página: así cada placa sale a tamaño real. Compruébalo con esta regla:',
+    samples: { sunset: 'Ocaso', planet: 'Planeta', marbles: 'Canicas', flower: 'Flor' },
+    pals: { auto: 'De tu foto', pcsec: 'PC//SEC', dark: 'Cuarto oscuro', cyan: 'Cianotipia', sepia: 'Sepia', bit: 'Tinta', gb: 'Game Boy', nes: 'NES', c64: 'C64', zx: 'ZX Spectrum', cga: 'CGA', pico: 'PICO-8', hama: 'Cuentas Hama' },
+    modes: ['Liso', 'Cuadros', 'Trama', 'Arena', 'Polvo'],
+    done: (w, h, n) => `${w} × ${h} píxeles y ${n} ${n === 1 ? 'color' : 'colores'}. Arrastra sobre la foto para ver el original.`,
+    sample: mouse => 'Esta es de muestra. Sube la tuya y la revelo' + (mouse ? '; también puedes arrastrarla hasta aquí o pegarla.' : '.'),
+    opening: 'Metiendo la foto en la cubeta…', drop: 'Suéltala, que la revelo.', bad: 'Esa no la puedo abrir. Prueba con un JPG, PNG o WebP.', saved: f => `Lista: ${f}`, broken: 'No he podido arrancar el motor. Recarga la página o prueba con otro navegador.',
+    alt: (n, w, h) => `${n} en pixel art, ${w} por ${h} píxeles`, comma: ',',
+  },
+  en: {
+    tagline: 'Develop your photos into pixels. Nothing leaves your device.', other: 'Español', yours: 'Your photo', upload: 'Upload photo',
+    lineLabel: 'Hanging photos', labLabel: 'Developing tray', consoleLabel: 'Controls', compare: 'Compare with the original photo',
+    engine: 'Blood engine', rolls: 'Film', grain: 'Grain', weave: 'Dithering', lamp: 'Light', detail: 'Detail', colours: 'Colours', strength: 'Strength', light: 'Brightness', contrast: 'Contrast', colour: 'Colour', size: 'Size', save: 'Download PNG',
+    tabPhoto: 'Photo', tabPixels: 'Pixels', tabFinish: 'Finish', framing: 'Framing', zoom: 'Zoom', undo: 'Put it back', cleaning: 'Cleaning', clean: 'Strays', outline: 'Outline', sens: 'Lines', template: 'Pattern', print: 'Print pattern', camera: 'Camera', shutter: 'Take photo', booth: 'Photo booth', cancel: 'Cancel', papers: { 1: 'Strip of four', 2: 'Two by two' },
+    smile: n => `Photo ${n} of 4. ` + ['Smile!', 'Now a serious one.', 'Pull a face.', 'Last one, your call.'][n - 1], strip: 'Freshly developed, with the date on it. The Photo tab switches between strip and two by two.',
+    ratios: { free: 'Original', square: 'Square', phone: 'Phone', screen: 'Screen', wide: '4:3', tall: '3:4' }, lines: ['No line', 'Soft', 'Ink'], crafts: { hama: 'Hama beads', stitch: 'Cross stitch' }, cleans: ['No', 'A few', 'Many', 'All'],
+    frameLabel: 'Framing: drag the photo or use the arrow keys; + and − change the zoom', move: mouse => 'Drag the photo to frame it' + (mouse ? ' and use the wheel to zoom.' : ' and pinch to zoom.'),
+    flat: 'For a hand-drawn look, set the dithering to Flat in the Pixels tab.',
+    live: 'You are live. Press Take photo to keep one; the video never leaves this page.', noPermit: 'I need permission to use the camera. Allow it in the address bar and press again.', noCamera: 'I can’t find a camera I can use.', asking: 'Asking for the camera…',
+    plan: { hama: p => `${p.x} × ${p.y} boards of 29 × 29. It measures ${cm(p)} and takes ${p.total.toLocaleString('en')} beads.`, stitch: p => `${p.pages} ${p.pages === 1 ? 'page' : 'pages'}. On 14-count Aida it measures ${cm(p)} and takes ${p.total.toLocaleString('en')} stitches.` },
+    tooBig: n => `That would be ${n} pages. Lower the detail in Pixels.`, useHama: 'Pick the Hama film to get the code of each bag.', scale: 'Print at 100%, without fitting to the page, so every board comes out at real size. Check it with this ruler:',
+    samples: { sunset: 'Sunset', planet: 'Planet', marbles: 'Marbles', flower: 'Flower' },
+    pals: { auto: 'From photo', pcsec: 'PC//SEC', dark: 'Darkroom', cyan: 'Cyanotype', sepia: 'Sepia', bit: 'Ink', gb: 'Game Boy', nes: 'NES', c64: 'C64', zx: 'ZX Spectrum', cga: 'CGA', pico: 'PICO-8', hama: 'Hama beads' },
+    modes: ['Flat', 'Checks', 'Weave', 'Sand', 'Dust'],
+    done: (w, h, n) => `${w} × ${h} pixels and ${n} ${n === 1 ? 'colour' : 'colours'}. Drag across the photo to see the original.`,
+    sample: mouse => 'This one is a sample. Upload yours and I will develop it' + (mouse ? '; you can also drag it here or paste it.' : '.'),
+    opening: 'Sliding the photo into the tray…', drop: 'Drop it and I will develop it.', bad: 'I can’t open that one. Try a JPG, PNG or WebP.', saved: f => `Ready: ${f}`, broken: 'I couldn’t start the engine. Reload the page or try another browser.',
+    alt: (n, w, h) => `${n} as pixel art, ${w} by ${h} pixels`, comma: '.',
+  },
+};
+/** Each roll: canister colour, then its palette in hex. */
+export const PALS = {
+  auto: ['#ffb84d', ''],
+  pcsec: ['#2f6b4d', '050a07 0d1f15 16432a 1f7a44 2bff6a b6ffc4 2f6b4d d8a657 ffe66d 7a4a22 ff4057 8f1d2f 66ccff 1f5f8f a074ff f4fff2'],
+  dark: ['#8e1c24', '080205 2a0a12 5a1018 a01e24 ff4b3e ff9a6b ffe9d0'],
+  cyan: ['#1f4f8f', '08162e 12305c 1f5490 4a86bc 98c0dc f0f4ea'],
+  sepia: ['#7a4a22', '1c0f08 4a2a16 7e5030 b48458 dcb88c f8e8cc'],
+  bit: ['#3d2528', '120a0c fff3df'],
+  gb: ['#7c8a2a', '0f380f 306230 8bac0f 9bbc0f'],
+  nes: ['#a81c24', '7c7c7c 0000fc 0000bc 4428bc 940084 a80020 a81000 881400 503000 007800 006800 005800 004058 000000 bcbcbc 0078f8 0058f8 6844fc d800cc e40058 f83800 e45c10 ac7c00 00b800 00a800 00a844 008888 f8f8f8 3cbcfc 6888fc 9878f8 f878f8 f85898 f87858 fca044 f8b800 b8f818 58d854 58f898 00e8d8 787878 a4e4fc b8b8f8 d8b8f8 f8b8f8 f8a4c0 f0d0b0 fce0a8 f8d878 d8f878 b8f8b8 b8f8d8 00fcfc f8d8f8'],
+  c64: ['#6c5eb5', '000000 ffffff 68372b 70a4b2 6f3d86 588d43 352879 b8c76f 6f4f25 433900 9a6759 444444 6c6c6c 9ad284 6c5eb5 959595'],
+  zx: ['#26364a', '000000 0000d7 d70000 d700d7 00d700 00d7d7 d7d700 d7d7d7 0000ff ff0000 ff00ff 00ff00 00ffff ffff00 ffffff'],
+  cga: ['#a0209a', '000000 55ffff ff55ff ffffff'],
+  pico: ['#1d5fae', '000000 1d2b53 7e2553 008751 ab5236 5f574f c2c3c7 fff1e8 ff004d ffa300 ffec27 00e436 29adff 83769c ff77a8 ffccaa'],
+  hama: ['#c9893c', HAMA.map(c => c[1]).join('')],
+};
+export const bytes = hex => Uint8Array.from(hex.replace(/ /g, '').match(/../g) ?? [], h => parseInt(h, 16));

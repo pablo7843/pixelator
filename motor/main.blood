@@ -1,0 +1,431 @@
+/// Pixelator's engine. JavaScript hands over RGBA bytes; everything that touches a pixel is here.
+namespace motor
+
+@derive(Copy)
+struct Lab { l: f32, a: f32, b: f32 }
+
+/// Oklab distance follows the eye much better than RGB, which matters with four-colour palettes.
+/// Gamma 2 (a square) stands in for the sRGB curve: close enough, and far cheaper.
+fn to_lab(r8: f32, g8: f32, b8: f32) -> Lab {
+    let r = r8 * r8 / 65025.0
+    let g = g8 * g8 / 65025.0
+    let b = b8 * b8 / 65025.0
+    let l = std.f32.cbrt(0.4122215 * r + 0.5363325 * g + 0.0514460 * b)
+    let m = std.f32.cbrt(0.2119035 * r + 0.6806995 * g + 0.1073970 * b)
+    let s = std.f32.cbrt(0.0883025 * r + 0.2817188 * g + 0.6299787 * b)
+    Lab {
+        l: 0.2104543 * l + 0.7936178 * m - 0.0040720 * s,
+        a: 1.9779985 * l - 2.4285922 * m + 0.4505937 * s,
+        b: 0.0259040 * l + 0.7827718 * m - 0.8086758 * s,
+    }
+}
+
+@inline
+fn gap(p: Lab, q: Lab) -> f32 {
+    let l = p.l - q.l
+    let a = p.a - q.a
+    let b = p.b - q.b
+    l * l + a * a + b * b
+}
+
+fn nearest(p: Lab, pal: [Lab]) -> u64 {
+    let best: u64 = 0
+    let least: f32 = 1000000.0
+    for i in 0..pal.len() {
+        let d = gap(p, pal[i])
+        if d < least { least = d; best = i }
+    }
+    best
+}
+
+fn pal_labs(pal: [u8]) -> Vec<Lab> {
+    let labs = Vec.with_capacity<Lab>(pal.len() / 3)
+    for i in 0..pal.len() / 3 {
+        labs.push(to_lab(pal[i * 3].to_f32(), pal[i * 3 + 1].to_f32(), pal[i * 3 + 2].to_f32()))
+    }
+    labs
+}
+
+fn byte(x: f32) -> u8 { std.f32.clamp(x + 0.5, 0.0, 255.0).to_u8() }
+
+/// Averages each block of the framed part of the photo into one pixel, in linear light and weighted
+/// by opacity. The frame starts at (`fx`, `fy`) and must fit inside the photo.
+@export("px_shrink")
+pub fn shrink(src: [u8], stride: u32, fx: u32, fy: u32, fw: u32, fh: u32, mut out: [u8], dw: u32, dh: u32) {
+    let line = stride.to_u64()
+    let left = fx.to_u64()
+    let top = fy.to_u64()
+    let w = fw.to_u64()
+    let h = fh.to_u64()
+    let ow = dw.to_u64()
+    let oh = dh.to_u64()
+    for oy in 0..oh {
+        let y0 = oy * h / oh
+        let y1 = std.num.max((oy + 1) * h / oh, y0 + 1)
+        for ox in 0..ow {
+            let x0 = ox * w / ow
+            let x1 = std.num.max((ox + 1) * w / ow, x0 + 1)
+            let r: u64 = 0
+            let g: u64 = 0
+            let b: u64 = 0
+            let a: u64 = 0
+            for y in y0..y1 {
+                let at = (top + y) * line + left
+                let row = src[(at + x0) * 4..(at + x1) * 4]
+                let i: u64 = 0
+                while i + 3 < row.len() {
+                    let al = row[i + 3].to_u64()
+                    let rr = row[i].to_u64()
+                    let gg = row[i + 1].to_u64()
+                    let bb = row[i + 2].to_u64()
+                    r += rr * rr * al
+                    g += gg * gg * al
+                    b += bb * bb * al
+                    a += al
+                    i += 4
+                }
+            }
+            let o = (oy * ow + ox) * 4
+            if a * 2 >= (y1 - y0) * (x1 - x0) * 255 {
+                let n = a.to_f64()
+                out[o] = byte((r.to_f64() / n).sqrt().to_f32())
+                out[o + 1] = byte((g.to_f64() / n).sqrt().to_f32())
+                out[o + 2] = byte((b.to_f64() / n).sqrt().to_f32())
+                out[o + 3] = 255
+            } else {
+                out[o] = 0
+                out[o + 1] = 0
+                out[o + 2] = 0
+                out[o + 3] = 0
+            }
+        }
+    }
+}
+
+/// Light, contrast and colour, each from -100 to 100.
+@export("px_adjust")
+pub fn adjust(src: [u8], mut out: [u8], light: f32, contrast: f32, colour: f32) {
+    let k = if contrast < 0.0 { 1.0 + contrast / 100.0 } else { 1.0 + contrast / 50.0 }
+    let sat = if colour < 0.0 { 1.0 + colour / 100.0 } else { 1.0 + colour / 50.0 }
+    let i: u64 = 0
+    while i + 3 < src.len() {
+        let r = src[i].to_f32()
+        let g = src[i + 1].to_f32()
+        let b = src[i + 2].to_f32()
+        let y = 0.299 * r + 0.587 * g + 0.114 * b
+        let base = (y - 128.0) * k + 128.0 + light
+        out[i] = byte(base + (r - y) * sat * k)
+        out[i + 1] = byte(base + (g - y) * sat * k)
+        out[i + 2] = byte(base + (b - y) * sat * k)
+        out[i + 3] = src[i + 3]
+        i += 4
+    }
+}
+
+/// Picks up to `pal.len() / 3` colours from the picture and returns how many it found.
+/// Starts from the colours furthest apart, so a small bright detail isn't averaged away, then k-means.
+@export("px_palette")
+pub fn palette(img: [u8], mut pal: [u8]) -> u32 {
+    let want = pal.len() / 3
+    let n = img.len() / 4
+    // ponytail: at most ~4096 samples; raise it if big pictures start losing small colours.
+    let step = std.num.max(n / 4096, 1)
+    let labs: Vec<Lab> = []
+    let rgb: Vec<[f32; 3]> = []
+    let i: u64 = 0
+    while i < n {
+        if img[i * 4 + 3] > 0 {
+            let r = img[i * 4].to_f32()
+            let g = img[i * 4 + 1].to_f32()
+            let b = img[i * 4 + 2].to_f32()
+            labs.push(to_lab(r, g, b))
+            rgb.push([r, g, b])
+        }
+        i += step
+    }
+    if labs.len() == 0 || want == 0 { return 0 }
+
+    let mid = Lab { l: 0.0, a: 0.0, b: 0.0 }
+    let count = labs.len().to_f32()
+    for p in labs { mid = Lab { l: mid.l + p.l / count, a: mid.a + p.a / count, b: mid.b + p.b / count } }
+    let seeds: Vec<Lab> = []
+    seeds.push(labs[nearest(mid, labs)])
+    let far = Vec.filled<f32>(labs.len(), 1000000.0)
+    while seeds.len() < want {
+        let last = seeds[seeds.len() - 1]
+        let at: u64 = 0
+        let most: f32 = 0.0
+        for j in 0..labs.len() {
+            far[j] = std.f32.min(far[j], gap(labs[j], last))
+            if far[j] > most { most = far[j]; at = j }
+        }
+        if most < 0.00002 { break }
+        seeds.push(labs[at])
+    }
+
+    let k = seeds.len()
+    let sums = Vec.filled<[f32; 4]>(k, [0.0, 0.0, 0.0, 0.0])
+    for _ in 0..8 {
+        for c in 0..k { sums[c] = [0.0, 0.0, 0.0, 0.0] }
+        for j in 0..labs.len() {
+            let c = nearest(labs[j], seeds)
+            sums[c][0] += rgb[j][0]
+            sums[c][1] += rgb[j][1]
+            sums[c][2] += rgb[j][2]
+            sums[c][3] += 1.0
+        }
+        for c in 0..k {
+            let m = sums[c][3]
+            if m > 0.0 {
+                let r = byte(sums[c][0] / m)
+                let g = byte(sums[c][1] / m)
+                let b = byte(sums[c][2] / m)
+                pal[c * 3] = r
+                pal[c * 3 + 1] = g
+                pal[c * 3 + 2] = b
+                seeds[c] = to_lab(r.to_f32(), g.to_f32(), b.to_f32())
+            }
+        }
+    }
+    k.to_u32()
+}
+
+/// Bayer threshold for (x, y) in a `1 << bits` square, from -0.5 to 0.5.
+fn bayer(x: u64, y: u64, bits: u64) -> f32 {
+    let v: u64 = 0
+    for b in 0..bits {
+        let xb = (x >> b) & 1
+        let yb = (y >> b) & 1
+        v = (v << 2) | ((xb ^ yb) << 1) | yb
+    }
+    let cells = (1u64 << (bits * 2)).to_f32()
+    (v.to_f32() + 0.5) / cells - 0.5
+}
+
+fn spill(mut work: [f32], x: i64, y: i64, w: i64, h: i64, err: [f32; 3], part: f32) {
+    if x < 0 || x >= w || y >= h { return }
+    let i = ((y * w + x) * 3).to_u64()
+    work[i] += err[0] * part
+    work[i + 1] += err[1] * part
+    work[i + 2] += err[2] * part
+}
+
+/// Repaints `img` with the palette only. Modes: 0 flat, 1 Bayer 2x2, 2 Bayer 8x8, 3 Floyd-Steinberg,
+/// 4 Atkinson. `strength` goes from 0 to 1.
+@export("px_paint")
+pub fn paint(mut img: [u8], width: u32, pal: [u8], mode: u32, strength: f32) {
+    let w = width.to_i64()
+    if w == 0 || pal.len() < 3 { return }
+    let n = img.len() / 4
+    let h = n.to_i64() / w
+    let labs = pal_labs(pal)
+    let spread = strength * 255.0 / std.f32.cbrt(labs.len().to_f32())
+    let work = Vec.with_capacity<f32>(n * 3)
+    for i in 0..n {
+        work.push(img[i * 4].to_f32())
+        work.push(img[i * 4 + 1].to_f32())
+        work.push(img[i * 4 + 2].to_f32())
+    }
+    for y in 0..h {
+        // Error diffusion snakes left and right, or it leaves slanted trails.
+        let back = mode >= 3 && y % 2 == 1
+        let dir: i64 = if back { -1 } else { 1 }
+        for step in 0..w {
+            let x = if back { w - 1 - step } else { step }
+            let i = (y * w + x).to_u64()
+            if img[i * 4 + 3] == 0 { continue }
+            let nudge: f32 = match mode {
+                1 => bayer(x.to_u64(), y.to_u64(), 1) * spread,
+                2 => bayer(x.to_u64(), y.to_u64(), 3) * spread,
+                _ => 0.0,
+            }
+            let r = std.f32.clamp(work[i * 3] + nudge, 0.0, 255.0)
+            let g = std.f32.clamp(work[i * 3 + 1] + nudge, 0.0, 255.0)
+            let b = std.f32.clamp(work[i * 3 + 2] + nudge, 0.0, 255.0)
+            let c = nearest(to_lab(r, g, b), labs)
+            img[i * 4] = pal[c * 3]
+            img[i * 4 + 1] = pal[c * 3 + 1]
+            img[i * 4 + 2] = pal[c * 3 + 2]
+            if mode >= 3 {
+                let err: [f32; 3] = [
+                    (r - pal[c * 3].to_f32()) * strength,
+                    (g - pal[c * 3 + 1].to_f32()) * strength,
+                    (b - pal[c * 3 + 2].to_f32()) * strength,
+                ]
+                if mode == 3 {
+                    spill(mut work, x + dir, y, w, h, err, 0.4375)
+                    spill(mut work, x - dir, y + 1, w, h, err, 0.1875)
+                    spill(mut work, x, y + 1, w, h, err, 0.3125)
+                    spill(mut work, x + dir, y + 1, w, h, err, 0.0625)
+                } else {
+                    spill(mut work, x + dir, y, w, h, err, 0.125)
+                    spill(mut work, x + dir * 2, y, w, h, err, 0.125)
+                    spill(mut work, x - dir, y + 1, w, h, err, 0.125)
+                    spill(mut work, x, y + 1, w, h, err, 0.125)
+                    spill(mut work, x + dir, y + 1, w, h, err, 0.125)
+                    spill(mut work, x, y + 2, w, h, err, 0.125)
+                }
+            }
+        }
+    }
+}
+
+/// Marks where one shape ends and the next begins, as thin lines: 1 in `mask`, 0 elsewhere.
+/// `sens` goes from 0 (only strong edges) to 1. The rim of a see-through area always counts.
+@export("px_edges")
+pub fn edges(img: [u8], width: u32, mut mask: [u8], sens: f32) {
+    let w = width.to_u64()
+    if w == 0 { return }
+    let n = img.len() / 4
+    let h = n / w
+    let labs = Vec.with_capacity<Lab>(n)
+    for i in 0..n { labs.push(to_lab(img[i * 4].to_f32(), img[i * 4 + 1].to_f32(), img[i * 4 + 2].to_f32())) }
+    let across = Vec.filled<f32>(n, 0.0)
+    let down = Vec.filled<f32>(n, 0.0)
+    for y in 0..h {
+        for x in 0..w {
+            let i = y * w + x
+            let l = if x > 0 { i - 1 } else { i }
+            let r = if x + 1 < w { i + 1 } else { i }
+            let u = if y > 0 { i - w } else { i }
+            let d = if y + 1 < h { i + w } else { i }
+            across[i] = gap(labs[l], labs[r])
+            down[i] = gap(labs[u], labs[d])
+        }
+    }
+    let least = 0.34 - 0.28 * sens
+    let raw = Vec.filled<bool>(n, false)
+    for y in 0..h {
+        for x in 0..w {
+            let i = y * w + x
+            if img[i * 4 + 3] == 0 { continue }
+            let l = if x > 0 { i - 1 } else { i }
+            let r = if x + 1 < w { i + 1 } else { i }
+            let u = if y > 0 { i - w } else { i }
+            let d = if y + 1 < h { i + w } else { i }
+            if img[l * 4 + 3] == 0 || img[r * 4 + 3] == 0 || img[u * 4 + 3] == 0 || img[d * 4 + 3] == 0 {
+                raw[i] = true
+                continue
+            }
+            let m = across[i] + down[i]
+            if m < least * least { continue }
+            // Keep only the crest of the edge, or lines come out two or three pixels wide.
+            raw[i] = if across[i] >= down[i] {
+                (l == i || m > across[l] + down[l]) && m >= across[r] + down[r]
+            } else {
+                (u == i || m > across[u] + down[u]) && m >= across[d] + down[d]
+            }
+        }
+    }
+    // A line needs company: lone marks are texture, not outline.
+    for i in 0..n { mask[i] = if raw[i] && kin(raw, i, w, h) > 0 { 1 } else { 0 } }
+}
+
+fn kin(marks: [bool], i: u64, w: u64, h: u64) -> u64 {
+    let x = i % w
+    let y = i / w
+    let found: u64 = 0
+    for ny in std.num.max(y, 1) - 1..std.num.min(y + 2, h) {
+        for nx in std.num.max(x, 1) - 1..std.num.min(x + 2, w) {
+            if (nx != x || ny != y) && marks[ny * w + nx] { found += 1 }
+        }
+    }
+    found
+}
+
+/// Swaps stray pixels for the colour most of their neighbours share. `level` goes from 1 to 3: how many
+/// alike neighbours a pixel needs to stay, and how many times the picture is swept.
+@export("px_clean")
+pub fn clean(mut img: [u8], width: u32, level: u32) {
+    let w = width.to_u64()
+    if w == 0 { return }
+    let n = img.len() / 4
+    let h = n / w
+    let need = level.to_u64()
+    let now = Vec.filled<u32>(n, 0)
+    for _ in 0..level {
+        // Alpha is 0 or 255, so a see-through pixel is the only one below 1 << 24.
+        for i in 0..n {
+            now[i] = (img[i * 4 + 3].to_u32() << 24) | (img[i * 4].to_u32() << 16) | (img[i * 4 + 1].to_u32() << 8) | img[i * 4 + 2].to_u32()
+        }
+        for y in 0..h {
+            for x in 0..w {
+                let i = y * w + x
+                let own = now[i]
+                if own < 16777216 { continue }
+                let near: [u32; 8] = [0; 8]
+                let k: u64 = 0
+                let alike: u64 = 0
+                for ny in std.num.max(y, 1) - 1..std.num.min(y + 2, h) {
+                    for nx in std.num.max(x, 1) - 1..std.num.min(x + 2, w) {
+                        let c = now[ny * w + nx]
+                        if (nx == x && ny == y) || c < 16777216 { continue }
+                        if c == own { alike += 1 }
+                        near[k] = c
+                        k += 1
+                    }
+                }
+                if alike >= need { continue }
+                let best = own
+                let most = alike
+                for a in 0..k {
+                    let votes: u64 = 0
+                    for b in 0..k { if near[a] == near[b] { votes += 1 } }
+                    if votes > most { most = votes; best = near[a] }
+                }
+                img[i * 4] = ((best >> 16) & 255).to_u8()
+                img[i * 4 + 1] = ((best >> 8) & 255).to_u8()
+                img[i * 4 + 2] = (best & 255).to_u8()
+            }
+        }
+    }
+}
+
+/// Draws the marked lines with palette colours. Mode 1 uses a darker shade of what is already there,
+/// mode 2 the darkest colour of all.
+@export("px_ink")
+pub fn ink(mut img: [u8], mask: [u8], pal: [u8], mode: u32) {
+    let labs = pal_labs(pal)
+    if labs.len() == 0 { return }
+    let darkest: u64 = 0
+    for c in 1..labs.len() { if labs[c].l < labs[darkest].l { darkest = c } }
+    for i in 0..mask.len() {
+        if mask[i] == 0 { continue }
+        let c = darkest
+        if mode == 1 {
+            let own = to_lab(img[i * 4].to_f32(), img[i * 4 + 1].to_f32(), img[i * 4 + 2].to_f32())
+            let aim = Lab { l: own.l * 0.7, a: own.a, b: own.b }
+            let least: f32 = 1000000.0
+            for k in 0..labs.len() {
+                let d = gap(aim, labs[k])
+                if labs[k].l < own.l - 0.03 && d < least { least = d; c = k }
+            }
+        }
+        img[i * 4] = pal[c * 3]
+        img[i * 4 + 1] = pal[c * 3 + 1]
+        img[i * 4 + 2] = pal[c * 3 + 2]
+    }
+}
+
+/// Counts the pixels of each palette colour and returns how many colours are in use.
+@export("px_tally")
+pub fn tally(img: [u8], pal: [u8], mut counts: [u32]) -> u32 {
+    for c in 0..counts.len() { counts[c] = 0 }
+    let last: u64 = 0
+    for i in 0..img.len() / 4 {
+        if img[i * 4 + 3] == 0 { continue }
+        // Neighbours are usually the same colour, so try the last one first.
+        if !same(img, i, pal, last) {
+            for c in 0..counts.len() { if same(img, i, pal, c) { last = c; break } }
+        }
+        counts[last] += 1
+    }
+    let used: u32 = 0
+    for c in counts { if c > 0 { used += 1 } }
+    used
+}
+
+@inline
+fn same(img: [u8], i: u64, pal: [u8], c: u64) -> bool {
+    img[i * 4] == pal[c * 3] && img[i * 4 + 1] == pal[c * 3 + 1] && img[i * 4 + 2] == pal[c * 3 + 2]
+}

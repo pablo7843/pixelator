@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Turn any photo into pixel art in your browser. Nothing is uploaded.">
+  <meta name="theme-color" content="#14060b">
+  <title>Pixelator</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="./fonts/vt323.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <canvas id="room" aria-hidden="true"></canvas>
+  <header>
+    <h1><canvas id="logo" width="18" height="16" aria-hidden="true"></canvas>Pixelator</h1>
+    <p data-t="tagline"></p>
+    <button id="lang" type="button"></button>
+  </header>
+  <main>
+    <section id="line" data-label="lineLabel">
+      <div class="hang"><button id="open" class="shot" type="button"><span class="blank" aria-hidden="true"></span><b data-t="upload"></b></button></div>
+      <div class="hang"><button id="camera" class="shot" type="button" aria-pressed="false"><canvas width="32" height="24"></canvas><b data-t="camera"></b></button></div>
+      <div class="hang"><button id="booth" class="shot" type="button" aria-pressed="false"><canvas width="32" height="24"></canvas><b data-t="booth"></b></button></div>
+      <input id="file" type="file" accept="image/*" hidden>
+    </section>
+    <section id="lab" data-label="labLabel">
+      <canvas id="scene" aria-hidden="true"></canvas>
+      <div id="tray">
+        <div id="print">
+          <canvas id="after" role="img"></canvas>
+          <canvas id="before" aria-hidden="true"></canvas>
+          <i id="cut" aria-hidden="true"></i>
+          <div id="frame" role="application" tabindex="0" data-label="frameLabel"></div>
+          <div id="boards" aria-hidden="true"></div>
+          <b id="count" aria-hidden="true"></b>
+          <input id="compare" type="range" min="0" max="100" value="24" data-label="compare">
+        </div>
+      </div>
+      <div id="bench"><canvas id="me" width="18" height="18" aria-hidden="true"></canvas><p id="voice" role="status"></p><button id="upload" class="main" type="button"><canvas id="up" width="12" height="11" aria-hidden="true"></canvas><span data-t="upload"></span></button></div>
+    </section>
+    <form id="console" data-label="consoleLabel">
+      <div class="plate"><i id="led"></i><span data-t="engine"></span><output id="ms">0,0 ms</output></div>
+      <div id="tabs" role="tablist">
+        <button type="button" role="tab" id="tab-photo" aria-controls="pane-photo" data-t="tabPhoto"></button>
+        <button type="button" role="tab" id="tab-pixels" aria-controls="pane-pixels" data-t="tabPixels"></button>
+        <button type="button" role="tab" id="tab-finish" aria-controls="pane-finish" data-t="tabFinish"></button>
+      </div>
+      <div class="pane" id="pane-photo" role="tabpanel" aria-labelledby="tab-photo">
+        <fieldset id="papers"><legend data-t="booth"></legend><div id="paper" class="two"></div></fieldset>
+        <fieldset id="framing"><legend data-t="framing"></legend><div id="ratios" class="three"></div>
+          <label class="dial"><span data-t="zoom"></span><input id="zoom" type="range" min="100" max="800" step="5" value="100"><output></output></label>
+          <canvas id="map" width="114" height="46" aria-hidden="true"></canvas>
+        </fieldset>
+        <fieldset><legend data-t="lamp"></legend>
+          <label class="dial"><span data-t="light"></span><input id="light" type="range" min="-100" max="100" step="5" value="0"><output></output></label>
+          <label class="dial"><span data-t="contrast"></span><input id="contrast" type="range" min="-100" max="100" step="5" value="0"><output></output></label>
+          <label class="dial"><span data-t="colour"></span><input id="colour" type="range" min="-100" max="100" step="5" value="0"><output></output></label>
+        </fieldset>
+        <button type="button" id="undo" data-t="undo"></button>
+      </div>
+      <div class="pane" id="pane-pixels" role="tabpanel" aria-labelledby="tab-pixels">
+        <fieldset><legend data-t="rolls"></legend><div id="rolls" class="three"></div></fieldset>
+        <fieldset><legend data-t="grain"></legend>
+          <label class="dial"><span data-t="detail"></span><input id="detail" type="range" min="24" max="320" step="4" value="128"><output></output></label>
+          <label class="dial"><span data-t="colours"></span><input id="colours" type="range" min="2" max="32" value="16"><output></output></label>
+        </fieldset>
+        <fieldset><legend data-t="weave"></legend><div id="modes"></div>
+          <label class="dial"><span data-t="strength"></span><input id="strength" type="range" min="10" max="100" step="5" value="50"><output></output></label>
+        </fieldset>
+      </div>
+      <div class="pane" id="pane-finish" role="tabpanel" aria-labelledby="tab-finish">
+        <fieldset><legend data-t="cleaning"></legend>
+          <label class="dial"><span data-t="clean"></span><input id="clean" type="range" min="0" max="3" value="0"><output></output></label>
+        </fieldset>
+        <fieldset><legend data-t="outline"></legend><div id="lines" class="three"></div>
+          <label class="dial"><span data-t="sens"></span><input id="sens" type="range" min="0" max="100" step="5" value="50"><output></output></label>
+        </fieldset>
+        <fieldset id="template"><legend data-t="template"></legend><div id="crafts" class="two"></div>
+          <p id="plan"></p><ul id="list"></ul>
+          <button type="button" id="printer" data-t="print"></button>
+        </fieldset>
+      </div>
+      <div class="save"><label><span data-t="size"></span><select id="scale"></select></label><button id="save" class="main" type="submit"><canvas id="arrow" width="12" height="11" aria-hidden="true"></canvas><span data-t="save"></span></button></div>
+    </form>
+  </main>
+  <div id="sheet"></div>
+</body>
+</html>

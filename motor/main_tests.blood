@@ -1,0 +1,116 @@
+namespace motor
+
+priv fn ramp(w: u64, h: u64) -> Vec<u8> {
+    let v: Vec<u8> = []
+    for y in 0..h { for x in 0..w {
+        v.push((x * 255 / w).to_u8())
+        v.push((y * 255 / h).to_u8())
+        v.push(((x + y) * 255 / (w + h)).to_u8())
+        v.push(255)
+    } }
+    v
+}
+
+test "shrinking averages light, not numbers" {
+    let src: Vec<u8> = [0, 0, 0, 255, 255, 255, 255, 255]
+    let out = Vec.filled<u8>(4, 9)
+    shrink(src, 2, 0, 0, 2, 1, mut out, 1, 1)
+    assert out[0] == 180
+    assert out[3] == 255
+}
+
+test "a see-through block stays see-through" {
+    let src: Vec<u8> = [255, 0, 0, 0, 255, 0, 0, 40]
+    let out = Vec.filled<u8>(4, 9)
+    shrink(src, 2, 0, 0, 2, 1, mut out, 1, 1)
+    assert out[3] == 0
+}
+
+test "sizes that do not divide cover every pixel" {
+    let src = ramp(37, 23)
+    let out = Vec.filled<u8>(10 * 7 * 4, 1)
+    shrink(src, 37, 0, 0, 37, 23, mut out, 10, 7)
+    for i in 0..70 { assert out[i * 4 + 3] == 255 }
+}
+
+test "neutral settings change nothing" {
+    let src = ramp(16, 16)
+    let out = Vec.filled<u8>(src.len(), 0)
+    adjust(src, mut out, 0.0, 0.0, 0.0)
+    assert out == src
+}
+
+test "finds the only two colours there are" {
+    let img: Vec<u8> = [250, 10, 10, 255, 10, 10, 250, 255, 250, 10, 10, 255, 10, 10, 250, 255]
+    let pal = Vec.filled<u8>(24, 0)
+    assert palette(img, mut pal) == 2
+}
+
+test "every mode paints with the palette and nothing else" {
+    let pal: Vec<u8> = [15, 56, 15, 48, 98, 48, 139, 172, 15, 155, 188, 15]
+    for mode in 0..5 {
+        let img = ramp(33, 21)
+        img[3] = 0
+        let first = img[0]
+        paint(mut img, 33, pal, mode.to_u32(), 1.0)
+        let counts = Vec.filled<u32>(4, 9)
+        let used = tally(img, pal, mut counts)
+        assert used >= 2 && used <= 4
+        assert counts[0] + counts[1] + counts[2] + counts[3] == 33 * 21 - 1
+        assert img[3] == 0 && img[0] == first
+        for i in 1..img.len() / 4 {
+            let hit = false
+            for c in 0..4 {
+                if img[i * 4] == pal[c * 3] && img[i * 4 + 1] == pal[c * 3 + 1] && img[i * 4 + 2] == pal[c * 3 + 2] { hit = true }
+            }
+            assert hit
+        }
+    }
+}
+
+/// A picture from letters: `#` red, `.` white, a space for see-through.
+priv fn draw(rows: str) -> Vec<u8> {
+    let v: Vec<u8> = []
+    for i in 0..rows.len() {
+        let c = rows.byte(i)
+        let hue: u8 = if c == '#' { 40 } else { 255 }
+        v.push(255)
+        v.push(hue)
+        v.push(hue)
+        v.push(if c == ' ' { 0 } else { 255 })
+    }
+    v
+}
+
+test "the frame reads only its own part of the photo" {
+    let src = draw("......##...##.......")
+    let out = Vec.filled<u8>(4, 0)
+    shrink(src, 5, 1, 1, 2, 2, mut out, 1, 1)
+    assert out[1] == 40
+}
+
+test "cleaning removes a stray pixel and leaves shapes alone" {
+    let img = draw(".......#.............##....##.......")
+    clean(mut img, 6, 1)
+    assert img == draw(".....................##....##.......")
+}
+
+test "an edge is one pixel wide and runs the whole height" {
+    let img = draw("...###...###...###...###")
+    let mask = Vec.filled<u8>(24, 7)
+    edges(img, 6, mut mask, 0.5)
+    for y in 0..4 {
+        let marks: u64 = 0
+        for x in 0..6 { marks += mask[y * 6 + x].to_u64() }
+        assert marks == 1
+    }
+}
+
+test "a cut-out gets its rim inked with the darkest colour" {
+    let img = draw("      ...  ...  ...      ")
+    let mask = Vec.filled<u8>(25, 7)
+    edges(img, 5, mut mask, 0.0)
+    assert mask[12] == 0 && mask[6] == 1 && mask[0] == 0
+    ink(mut img, mask, [255, 255, 255, 9, 9, 9], 2)
+    assert img[24] == 9 && img[48] == 255 && img[3] == 0
+}

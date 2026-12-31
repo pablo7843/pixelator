@@ -81,3 +81,7 @@ cd motor && blood test         # el motor por dentro
 ## Créditos
 
 Licencia MIT. Los colores de las cuentas vienen de [maxcleme/beadcolors](https://github.com/maxcleme/beadcolors) ([MIT](web/HAMA-LICENSE.txt)). Fuentes: [VT323](web/fonts/vt323-LICENSE.txt) y [PC Sec Head](web/fonts/pcsec-head-OFL.txt). Hama es una marca de su propietario; este proyecto no tiene relación con ella.
+
+## Autor
+
+Hecho por **Pablo Climent**, desarrollador full-stack especializado en ciberseguridad. Más proyectos en [mi portfolio](https://pcliment.is-a.dev/es/) · [LinkedIn](https://www.linkedin.com/in/pabloclimentsanfelix) · [GitHub](https://github.com/pablo7843)

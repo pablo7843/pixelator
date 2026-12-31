@@ -81,3 +81,7 @@ cd motor && blood test         # the engine from inside
 ## Credits
 
 MIT licence. Bead colours come from [maxcleme/beadcolors](https://github.com/maxcleme/beadcolors) ([MIT](web/HAMA-LICENSE.txt)). Fonts: [VT323](web/fonts/vt323-LICENSE.txt) and [PC Sec Head](web/fonts/pcsec-head-OFL.txt). Hama is a trademark of its owner; this project is not related to them.
+
+## Author
+
+Made by **Pablo Climent**, full-stack developer specialised in cybersecurity. More projects in [my portfolio](https://pcliment.is-a.dev/en/) · [LinkedIn](https://www.linkedin.com/in/pabloclimentsanfelix) · [GitHub](https://github.com/pablo7843)
